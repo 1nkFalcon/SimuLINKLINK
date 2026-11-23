@@ -285,7 +285,7 @@ void adcdac_setup() {
   // Serial.println(F("DAC init sent, all channels commanded to 0 V"));
   adcInit();
   // Serial.println(F("ADC init sent, range registers written"));
-  adcDumpRanges();
+  //adcDumpRanges();
 //  help();
 }
 

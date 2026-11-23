@@ -1,10 +1,14 @@
 //#include <Wire.h>
 
-//#define DEBUG
+//#include "adc_dac.h"
+
+// #define DEBUG
 
 uint8_t incomingByte = 0; // for incoming serial data
 
-#define INTERVAL_MS 100
+#define BAUD_RATE 115200
+
+#define INTERVAL_MS 1
 #define CURRENT_CYCLE (millis() / INTERVAL_MS)
 
 #define OUT_PIN 0
@@ -15,6 +19,12 @@ uint16_t inChannels[CHANNEL_COUNT];
 
 bool outChannelsUpdate[CHANNEL_COUNT];
 
+#ifdef DEBUG
+uint16_t maxInput[CHANNEL_COUNT];
+uint16_t minInput[CHANNEL_COUNT];
+
+#endif
+
 void setup() {
   // put your setup code here, to run once:
   for (uint8_t i = 0; i < CHANNEL_COUNT; i++) {
@@ -23,9 +33,16 @@ void setup() {
     outChannelsUpdate[i] = false;
   }
 
+  #ifdef DEBUG
+  for (uint8_t i = 0; i < CHANNEL_COUNT; i++) {
+    maxInput[i] = 32768;
+    minInput[i] = 32768;
+  }
+  #endif
+
   adcdac_setup();
   
-  Serial.begin(115200);
+  Serial.begin(BAUD_RATE);
 
 //  pinMode(OUT_PIN,OUTPUT);
 
@@ -38,22 +55,35 @@ bool out = false;
 
 uint32_t cycle = 0;
 
+
+#ifdef DEBUG
+uint32_t prevtime = millis();
+#endif
+
 void loop() {
   // wait
+  #ifdef DEBUG
+  int reads = 0;
+  #endif
+  bool receivedPacket = false;
   do {
     // read serial
-    while (Serial.available() > 0) {
+    while (Serial.available() >= 4) {
 
       // determine channel
       uint8_t outChannel = Serial.read();
   
       outChannelsUpdate[outChannel] = true;
+      receivedPacket = true;
       
       // read 16bit val
-      outChannels[outChannel] += Serial.read();
-      outChannels[outChannel] = Serial.read() << 8;
+      outChannels[outChannel] = Serial.read();
+      outChannels[outChannel] += Serial.read() << 8;
   
       Serial.read();
+      #ifdef DEBUG
+      reads++;
+      #endif
     }
     // write dac
     for (uint8_t i = 0; i < CHANNEL_COUNT; i++) {
@@ -61,7 +91,7 @@ void loop() {
       outChannelsUpdate[i] = false;
       dacSetCode(i, outChannels[i]);
     }
-  } while (CURRENT_CYCLE == cycle);
+  } while (CURRENT_CYCLE == cycle || !receivedPacket);
   cycle = CURRENT_CYCLE;
   // read adc
 
@@ -69,20 +99,21 @@ void loop() {
     inChannels[i] = adcReadRaw(i);
   }
 
+  #ifdef DEBUG
+
+  inChannels[6] = millis() - prevtime;
+  inChannels[7] = reads;
+  prevtime = millis();
+
+  #endif
+
   // write serial
   Serial.write(0);
   for (uint8_t i = 0; i < CHANNEL_COUNT; i++) {
-    #ifdef DEBUG
-    Serial.print("CH ");
-    Serial.print(i);
-    Serial.print(" VAL ");
-    Serial.println(inChannels[i]);
-    #else
     Serial.write(inChannels[i] & 0xFF);
     Serial.write(inChannels[i] >> 8);
-    #endif
   }
   Serial.write('\n');
   
-  Serial.flush();  
+  //Serial.flush();  
 }
