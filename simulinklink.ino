@@ -70,17 +70,28 @@ void loop() {
     // read serial
     while (Serial.available() >= 4) {
 
-      // determine channel
+      // read channel & value
       uint8_t outChannel = Serial.read();
+      uint16_t value = Serial.read();
+      value += Serial.read() << 8;
+
+      Serial.read(); // clear stop byte
+
+      if (outChannel == 0xFF) { // realign request. send as many packets as needs to be realigned.
+        if (value == 0)
+          continue;
+        for (uint16_t i = value; i < 18; i++) 
+          Serial.write(0xFF);
+        continue;
+      }
+      if (outChannel >= CHANNEL_COUNT) continue; // invalid channel address. skip.
   
       outChannelsUpdate[outChannel] = true;
       receivedPacket = true;
       
       // read 16bit val
-      outChannels[outChannel] = Serial.read();
-      outChannels[outChannel] += Serial.read() << 8;
-  
-      Serial.read();
+      outChannels[outChannel] = value;
+      
       #ifdef DEBUG
       reads++;
       #endif
