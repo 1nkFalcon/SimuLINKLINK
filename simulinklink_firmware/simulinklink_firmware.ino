@@ -8,8 +8,9 @@ uint8_t incomingByte = 0; // for incoming serial data
 
 #define BAUD_RATE 115200
 
-#define INTERVAL_MS 1
+#define INTERVAL_MS 1 // how often to relay information
 #define CURRENT_CYCLE (millis() / INTERVAL_MS)
+#define SEND_AFTER_RECEIVE true // whether input data should only be sent after receiving output data.
 
 #define OUT_PIN 0
 #define CHANNEL_COUNT 8
@@ -102,7 +103,11 @@ void loop() {
       outChannelsUpdate[i] = false;
       dacSetCode(i, outChannels[i]);
     }
-  } while (CURRENT_CYCLE == cycle || !receivedPacket);
+  } while (
+      CURRENT_CYCLE == cycle ||
+      SEND_AFTER_RECEIVE ? 
+        !receivedPacket : false
+  );
   cycle = CURRENT_CYCLE;
   // read adc
 
